@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: employee-api
+  # H2 in memory by default (local run and tests). Docker Compose points these to MySQL
+  # with the SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD variables.
+  datasource:
+    url: jdbc:h2:mem:employees;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  web:
+    # Validation messages in English, whatever the language of the server or the client
+    locale: en
+    locale-resolver: fixed
+  jackson:
+    deserialization:
+      # POST /employees accepts a single object as well as a list
+      accept-single-value-as-array: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: INFO
+    com.invex.employees: INFO
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

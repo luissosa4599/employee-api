@@ -1,0 +1,648 @@
+{
+  "info": {
+    "name": "Employee API",
+    "description": "Happy paths and errors of the Employee API. Run it in order: later requests use the id created by the first one.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Birth dates that match ages 30 and 25 today, in the dd-MM-yyyy format the API expects",
+          "const birthDateFor = (age) => {",
+          "    const date = new Date();",
+          "    date.setFullYear(date.getFullYear() - age);",
+          "    date.setDate(date.getDate() - 1);",
+          "    const pad = (n) => String(n).padStart(2, '0');",
+          "    return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`;",
+          "};",
+          "pm.collectionVariables.set('birthDate30', birthDateFor(30));",
+          "pm.collectionVariables.set('birthDate25', birthDateFor(25));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "employeeId",
+      "value": ""
+    },
+    {
+      "key": "birthDate30",
+      "value": ""
+    },
+    {
+      "key": "birthDate25",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create one employee",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Juan\",\n  \"middleName\": \"Carlos\",\n  \"paternalLastName\": \"Pérez\",\n  \"maternalLastName\": \"López\",\n  \"age\": 30,\n  \"sex\": \"MALE\",\n  \"birthDate\": \"{{birthDate30}}\",\n  \"position\": \"Software Engineer\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('Returns a list with the new employee', () => {",
+              "    pm.expect(body).to.be.an('array').with.lengthOf(1);",
+              "    pm.expect(body[0].id).to.be.a('number');",
+              "    pm.expect(body[0].active).to.eql(true);",
+              "    pm.expect(body[0].createdAt).to.be.a('string');",
+              "});",
+              "pm.collectionVariables.set('employeeId', body[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create several employees",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"firstName\": \"Ana\",\n    \"middleName\": \"María\",\n    \"paternalLastName\": \"Pérez\",\n    \"maternalLastName\": \"López\",\n    \"age\": 25,\n    \"sex\": \"MALE\",\n    \"birthDate\": \"{{birthDate25}}\",\n    \"position\": \"Software Engineer\"\n  },\n  {\n    \"firstName\": \"Luis\",\n    \"middleName\": null,\n    \"paternalLastName\": \"Pérez\",\n    \"maternalLastName\": \"López\",\n    \"age\": 30,\n    \"sex\": \"MALE\",\n    \"birthDate\": \"{{birthDate30}}\",\n    \"position\": \"Software Engineer\"\n  }\n]"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "pm.test('Returns both employees', () => pm.expect(pm.response.json()).to.have.lengthOf(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create with invalid fields (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"firstName\": \"\",\n    \"middleName\": \"Carlos\",\n    \"paternalLastName\": \"Pérez\",\n    \"maternalLastName\": \"López\",\n    \"age\": 10,\n    \"sex\": \"MALE\",\n    \"birthDate\": \"{{birthDate30}}\",\n    \"position\": \"Software Engineer\"\n  }\n]"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});",
+              "pm.test('Lists each invalid field', () => {",
+              "    const details = pm.response.json().details;",
+              "    pm.expect(details).to.include('employees[0].firstName: must not be blank');",
+              "    pm.expect(details).to.include('employees[0].age: must be greater than or equal to 18');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create with a date in another format (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"firstName\": \"Juan\",\n    \"middleName\": \"Carlos\",\n    \"paternalLastName\": \"Pérez\",\n    \"maternalLastName\": \"López\",\n    \"age\": 30,\n    \"sex\": \"MALE\",\n    \"birthDate\": \"1990-05-15\",\n    \"position\": \"Software Engineer\"\n  }\n]"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});",
+              "pm.test('Explains the expected format', () => pm.expect(pm.response.json().details[0]).to.include('dd-MM-yyyy'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create with age that does not match birthDate (422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"firstName\": \"Juan\",\n    \"middleName\": \"Carlos\",\n    \"paternalLastName\": \"Pérez\",\n    \"maternalLastName\": \"López\",\n    \"age\": 40,\n    \"sex\": \"MALE\",\n    \"birthDate\": \"{{birthDate30}}\",\n    \"position\": \"Software Engineer\"\n  }\n]"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});",
+              "pm.test('Explains the rule', () => pm.expect(pm.response.json().message).to.include('does not match birthDate'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List employees",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a list', () => pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get employee by id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees/{{employeeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "{{employeeId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns the requested employee', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.id).to.eql(Number(pm.collectionVariables.get('employeeId')));",
+              "    pm.expect(body.birthDate).to.match(/^\\d{2}-\\d{2}-\\d{4}$/);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get missing employee (404)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "999999"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search by partial name",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees/search?name=jua",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "name",
+              "value": "jua"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Finds Juan ignoring case', () => {",
+              "    const names = pm.response.json().map(e => e.firstName);",
+              "    pm.expect(names).to.include('Juan');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search without name (400)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees/search",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "search"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update some fields",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees/{{employeeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "{{employeeId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"position\": \"Tech Lead\",\n  \"active\": false\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Changes only the fields sent', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.position).to.eql('Tech Lead');",
+              "    pm.expect(body.active).to.eql(false);",
+              "    pm.expect(body.firstName).to.eql('Juan');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update with age that does not match birthDate (422)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees/{{employeeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "{{employeeId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"age\": 50\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update missing employee (404)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/employees/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "999999"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"position\": \"Tech Lead\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete employee",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees/{{employeeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "{{employeeId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete it again (404)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/employees/{{employeeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "employees",
+            "{{employeeId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error body has status, message and path', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('status');",
+              "    pm.expect(body).to.have.property('message');",
+              "    pm.expect(body).to.have.property('path');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/actuator/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Service and database are UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

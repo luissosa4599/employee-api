@@ -1,0 +1,4 @@
+# Only what the build needs goes into the Docker context
+*
+!pom.xml
+!src/
